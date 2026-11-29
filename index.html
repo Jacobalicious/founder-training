@@ -389,8 +389,11 @@ document.getElementById("picin").onchange = async e => {
 };
 async function delPic(k) { await picTx(st => st.delete(k)); delete PICS[k]; delete S.prizes[k]; save(); closeOv(); render(); }
 
-const genIds = () => [...Array(GEN_COUNT).keys()].map(i => "g" + i);
-const rarOf = id => id[0] === "g" ? prizeRarity(+id.slice(1)) : -1;
+let WEB = [];             // downloaded art in pics/ (private server only, not in git)
+fetch("pics/list.json").then(r => r.json()).then(l => { WEB = l; render(); }).catch(() => {});
+const genIds = () => [...[...Array(GEN_COUNT).keys()].map(i => "g" + i), ...WEB.map(f => "w" + f)].sort((a, b) => rarOf(a) - rarOf(b));
+const rarOf = id => { if (id[0] === "g") return prizeRarity(+id.slice(1)); if (id[0] !== "w") return -1;
+  if (id.endsWith(".gif")) return 3; const n = parseInt(id.slice(2)) % 10; return n < 5 ? 0 : n < 8 ? 1 : 2; };
 function drawPrize(min) {
   const ownFree = Object.keys(PICS).filter(k => !S.prizes[k]);
   let id = null;
@@ -406,10 +409,10 @@ function drawPrize(min) {
   S.prizes[id] = today(); reveals.push(id); save();
   setTimeout(showReveal, 900);
 }
-const prizeArt = id => id[0] === "g" ? prizeSVG(+id.slice(1)) : `<img src="${PICS[id]}" alt="">`;
+const prizeArt = id => id[0] === "g" ? prizeSVG(+id.slice(1)) : id[0] === "w" ? `<img src="pics/${id.slice(1)}" loading="lazy" alt="">` : `<img src="${PICS[id]}" alt="">`;
 function prizeOverlay(id, isNew) {
   const r = rarOf(id), [rn, rc] = r < 0 ? ["Your pic", "#f472b6"] : RARITY[r];
-  const name = r < 0 ? "From your collection" : prizeName(+id.slice(1));
+  const name = r < 0 ? "From your collection" : id[0] === "w" ? (id.endsWith(".gif") ? "✨ Animated" : "Collectible") : prizeName(+id.slice(1));
   return `<div><div class="pzc pz ${r < 0 ? "ru" : "r" + r}">${prizeArt(id)}</div>
     <div class="cap">${isNew ? `<div class="tag" style="color:var(--gold)">✨ New prize!</div>` : ""}
       <h2 style="margin:4px 0;color:${rc}">${rn}</h2><p>${name}</p>

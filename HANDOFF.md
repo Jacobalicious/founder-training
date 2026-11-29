@@ -5,6 +5,7 @@
 - 90 challenges (activities.js): pick / slider guess / sort into bins / tap in order. Drill + journal writing removed (Jacob dislikes writing).
 - Research notes: research/business-people.md.
 - Habit features (2026-11-29): flickering streak flame, 🧊 streak freezes (1 per 7-day streak, max 2), escalating skip penalty (75/150/225…, max 300), 2-minute mode (words + 4-question quiz, half XP), resume mid-quiz, bonus days (~1 in 4, double XP + extra prize), level-up prize, Sunday weekly recap (also in Me tab), app-icon badge, daily reminder (.ics calendar alarm + Android periodicSync notifications).
+- pics/ (gitignored, served privately): 62 SFW anime femboy pics from safebooru (tag otoko_no_ko, filtered + hand-checked), list in pics/list.json; GIFs = Legendary. Re-download script was /tmp/grab.py (not kept).
 - Prizes tab: 40 animated SVG characters (prizes.js, rarities) + user's own pics stored in IndexedDB on the phone (hidden until won). Not pulled from Pinterest by design (scraping/copyright; repo is public).
 
 ## In progress
@@ -22,5 +23,5 @@
 - Autostart: a scheduled task for pythonw didn't bind the port (unknown why); autostart.ps1 makes a Startup-folder shortcut instead. Auto mode blocked Claude running it; Jacob runs it.
 - Progress is localStorage only (key founder-training-v2). Old journal notes stay in S.notes but are no longer shown.
 - activities.js helpers (P/G/S/O) are inside an IIFE: a global `S` clashes with app state `S` and blanks the app.
-- Bump the cache name in sw.js (now founder-v7) when files change; add new files to its list.
+- Bump the cache name in sw.js (now founder-v8) when files change; add new files to its list.
 - Headless Edge test: copy index.html to _test.html with a localStorage-setting script before lessons.js; screenshots at scale 0.5 look cut off on the right (a quirk, not a bug). The current day comes from `done`, not `prog.day`.
