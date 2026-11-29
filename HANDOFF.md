@@ -17,5 +17,5 @@
 - Live: https://jacobalicious.github.io/founder-training/ (repo Jacobalicious/founder-training, PUBLIC, Pages from main).
 - Progress is localStorage only (key founder-training-v2). Old journal notes stay in S.notes but are no longer shown.
 - activities.js helpers (P/G/S/O) are inside an IIFE: a global `S` clashes with app state `S` and blanks the app.
-- Bump the cache name in sw.js (now founder-v4) when files change; add new files to its list.
+- Bump the cache name in sw.js (now founder-v5) when files change; add new files to its list.
 - Headless Edge test: copy index.html to _test.html with a localStorage-setting script before lessons.js; screenshots at scale 0.5 look cut off on the right (a quirk, not a bug). The current day comes from `done`, not `prog.day`.
