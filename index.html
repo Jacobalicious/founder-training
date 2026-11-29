@@ -1,0 +1,254 @@
+<!--
+  Sketch question: can a 15-minute daily "business training" page (lesson + drill + journal + streak)
+  become a habit that actually teaches how great founders think?
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Founder Training</title>
+<style>
+  :root { --bg:#0e1116; --card:#171c24; --ink:#e8ecf2; --dim:#8a94a6; --acc:#4ade80; --gold:#facc15; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,Segoe UI,sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:720px; margin:0 auto; padding:24px 16px 60px; }
+  header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; }
+  h1 { font-size:22px; margin:0; }
+  .stats { display:flex; gap:10px; }
+  .pill { background:var(--card); padding:8px 12px; border-radius:999px; font-size:14px; }
+  .pill b { color:var(--gold); }
+  .card { background:var(--card); border-radius:14px; padding:20px; margin-top:18px; }
+  .tag { color:var(--acc); font-size:12px; letter-spacing:.1em; text-transform:uppercase; }
+  h2 { margin:6px 0 12px; font-size:24px; }
+  h3 { margin:0 0 8px; font-size:16px; color:var(--gold); }
+  p { line-height:1.6; margin:0 0 10px; }
+  .who { color:var(--dim); font-style:italic; }
+  textarea { width:100%; min-height:110px; background:#0b0e13; color:var(--ink); border:1px solid #2a3240;
+             border-radius:10px; padding:10px; font:inherit; resize:vertical; }
+  button { background:var(--acc); color:#06210f; border:0; border-radius:10px; padding:12px 18px;
+           font-weight:700; font-size:15px; cursor:pointer; }
+  button.ghost { background:transparent; color:var(--dim); border:1px solid #2a3240; font-weight:500; }
+  button:disabled { opacity:.5; cursor:default; }
+  .row { display:flex; gap:10px; margin-top:12px; flex-wrap:wrap; align-items:center; }
+  .grid { display:grid; grid-template-columns:repeat(10,1fr); gap:6px; margin-top:10px; }
+  .dot { aspect-ratio:1; border-radius:6px; background:#222a36; display:grid; place-items:center;
+         font-size:11px; color:var(--dim); cursor:pointer; }
+  .dot.done { background:var(--acc); color:#06210f; font-weight:700; }
+  .dot.now { outline:2px solid var(--gold); }
+  .dot.locked { opacity:.35; cursor:default; }
+  .done-msg { color:var(--acc); font-weight:600; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>🏆 Founder Training</h1>
+    <div class="stats">
+      <span class="pill">🔥 Streak <b id="streak">0</b></span>
+      <span class="pill">✅ Done <b id="count">0</b>/<span id="total"></span></span>
+    </div>
+  </header>
+
+  <div class="card" id="lesson"></div>
+
+  <div class="card">
+    <h3>Your 30-day map</h3>
+    <div class="grid" id="grid"></div>
+    <p class="who" style="margin-top:10px">One new day unlocks each calendar day after you finish the last one. Tap a finished day to re-read it.</p>
+  </div>
+</main>
+
+<script>
+// Each day: a lesson (how real founders think), a drill (do it today), a journal question.
+const DAYS = [
+ { t:"First principles", who:"Elon Musk",
+   l:"When Musk was told rockets cost $65M, he asked: what are rockets made of? Aluminium, titanium, carbon fibre, fuel — about 2% of the price. So the cost was mostly habit, not physics. That's how SpaceX got started. Break a problem down to the facts you know are true, then build back up.",
+   d:"Pick one thing you buy often (shoes, a phone, a burger). List what it's actually made of and guess what each part costs. How big is the gap between that and the price?",
+   q:"Where is the biggest gap you found, and who is keeping that money?" },
+ { t:"Bet on the future early", who:"Jensen Huang, Nvidia",
+   l:"In 2006 Nvidia spent years building CUDA, software that let graphics chips do any kind of maths. Wall Street thought it was a waste. A decade later AI researchers needed exactly that, and Nvidia was the only one ready. Great businesses bet on where the world is going, not where it is.",
+   d:"Write down 3 things you think will be much bigger in 10 years. For each, name one business that would win if you're right.",
+   q:"Which of the 3 do you believe in most, even if other people think it's silly?" },
+ { t:"Solve a real problem", who:"Every great company",
+   l:"Businesses exist because someone has a problem and will pay to make it go away. The best ideas usually come from problems you hit yourself. Annoyance is a clue.",
+   d:"Carry a note today. Write down every time you or someone near you gets annoyed, waits, or wastes money. Aim for 10.",
+   q:"Which annoyance would people pay to fix? How much?" },
+ { t:"Revenue, cost, profit", who:"The basics",
+   l:"Revenue is money coming in. Costs are money going out. Profit is what's left. A business that sells $100 of stuff but spends $110 to make it isn't a business yet — it's a hobby that costs money.",
+   d:"Invent a tiny business (e.g. selling lemonade, mowing lawns, reselling sneakers). Work out: price per sale, cost per sale, profit per sale, and how many sales a week to make $100 profit.",
+   q:"What's the one number in your plan you're least sure about?" },
+ { t:"Know your customer", who:"Jeff Bezos, Amazon",
+   l:"Bezos kept an empty chair in meetings to stand for the customer. Amazon's rule: start with what the customer wants and work backwards. Most failed businesses build something nobody asked for.",
+   d:"Ask 3 real people about the annoyance you picked on day 3. Don't pitch anything — just ask how they deal with it now and what it costs them.",
+   q:"What surprised you about their answers?" },
+ { t:"Sell something", who:"Every founder",
+   l:"Musk, Huang and Bezos all had to sell — to customers, investors and staff. Selling isn't tricking people; it's clearly showing how you solve their problem. The skill only grows by doing it.",
+   d:"Sell anything small today: an old item online, a service to a neighbour, even convincing a friend to try a place you like. Notice what made them say yes or no.",
+   q:"What made the difference between yes and no?" },
+ { t:"Read every day", who:"Musk, Buffett, Gates",
+   l:"Musk taught himself rocket science mostly from books. Warren Buffett reads for hours a day. Reading is the cheapest way to borrow decades of other people's experience.",
+   d:"Read 20 pages of a business book or biography. Good starters: 'Shoe Dog' (Phil Knight), 'The Nvidia Way', 'Elon Musk' (Isaacson), 'Zero to One' (Peter Thiel).",
+   q:"Write the one idea from today's pages you want to remember." },
+ { t:"Compounding", who:"Warren Buffett",
+   l:"Getting 1% better every day makes you about 37× better in a year. Money works the same: $100 growing 10% a year becomes $1,700 in 30 years. Small things, repeated, win.",
+   d:"Pick one skill (sales, coding, speaking, maths). Decide the smallest daily version of practising it — 10 minutes max. Do it today.",
+   q:"What's your 1%-a-day habit, and when in the day will you do it?" },
+ { t:"Competition & moats", who:"Warren Buffett",
+   l:"A 'moat' is what stops competitors stealing your customers: a brand people love (Apple), software everyone already uses (Nvidia's CUDA), being cheapest (Walmart), or network effects (more users make it better, like Instagram).",
+   d:"Pick 3 companies you use. For each, name its moat in one sentence.",
+   q:"If you started a business tomorrow, what moat could you build?" },
+ { t:"Ship fast, fix fast", who:"SpaceX",
+   l:"SpaceX blew up many rockets on purpose to learn quickly. Waiting for perfect means learning slowly. Make a rough version, show it to people, fix it, repeat.",
+   d:"Make the roughest possible version of your business idea in 30 minutes: a poster, a simple post, a one-page description with a price.",
+   q:"Who could you show this rough version to this week?" },
+ { t:"Failure is data", who:"Musk, Huang",
+   l:"SpaceX's first 3 launches failed and Tesla nearly went bankrupt in 2008. Nvidia nearly died in 1996 when its first chip flopped. The winners treat failure as information, not as a verdict on themselves.",
+   d:"Write down one thing you tried that failed. List 3 things it taught you.",
+   q:"What would you try differently now?" },
+ { t:"Pitch in 30 seconds", who:"Investors",
+   l:"If you can't explain your idea in 30 seconds, people won't remember it. Formula: who has the problem, what the problem is, how you fix it, why now.",
+   d:"Write your 30-second pitch. Say it out loud 5 times. Record yourself once.",
+   q:"Which part sounded weakest when you listened back?" },
+ { t:"Negotiation", who:"Deal-makers",
+   l:"Good negotiators ask questions, listen more than they talk, and know their 'walk-away' point before they start. The person who needs the deal less usually gets the better deal.",
+   d:"Ask for something today: a better price, a discount, extra time. Be polite, ask 'Is there any flexibility on that?' and then stay quiet.",
+   q:"What happened when you stayed quiet?" },
+ { t:"Hire great people", who:"Jensen Huang",
+   l:"Huang has ~60 people reporting directly to him and avoids layers of managers so information moves fast. Founders win by surrounding themselves with people smarter than them in specific areas.",
+   d:"Think of a business you'd start. List the 3 skills it needs most. Which do you have? Who do you know with the others?",
+   q:"What kind of person would make the biggest difference to your team?" },
+ { t:"Money: save, invest, reinvest", who:"Founders",
+   l:"Early founders often live cheaply and put every dollar back into the business. Learn to separate 'business money' from 'fun money' early.",
+   d:"Track every dollar you spend today. At the end, sort it into: needed, wanted, wasted.",
+   q:"How much went to 'wasted', and what could that money grow into?" },
+ { t:"Unit economics", who:"Startups",
+   l:"Two key numbers: what it costs to get one customer (CAC) and how much profit one customer brings over time (LTV). If LTV is bigger than CAC, growth makes money. If not, growth loses money faster.",
+   d:"For your business idea, guess CAC and LTV. Example: $5 of ads gets one customer who buys 4 times at $3 profit = LTV $12.",
+   q:"How could you make it cheaper to get customers, or make each one worth more?" },
+ { t:"Think 10× not 10%", who:"Google, SpaceX",
+   l:"Trying to be 10% better makes you fight competitors on their terms. Trying to be 10× better forces you to rethink the whole thing — like reusable rockets instead of cheaper throwaway ones.",
+   d:"Take something you use daily. Write what it would look like if it were 10× better, cheaper, or faster.",
+   q:"What would have to be true for that 10× version to exist?" },
+ { t:"Focus", who:"Steve Jobs",
+   l:"When Jobs returned to Apple in 1997 it made dozens of products. He cut it to four. Focus means saying no to good ideas so you can do a few great ones.",
+   d:"List everything you're trying to do right now. Cross out half.",
+   q:"What did you cut, and how does that feel?" },
+ { t:"Learn the numbers", who:"Every CEO",
+   l:"CEOs read three reports: income statement (profit), balance sheet (what you own vs owe) and cash flow (actual money moving). Companies die from running out of cash, not from low profit.",
+   d:"Look up Nvidia's or Tesla's latest yearly revenue and profit (search 'Nvidia annual revenue'). Work out profit ÷ revenue as a percentage.",
+   q:"What does that percentage tell you about the business?" },
+ { t:"Build a network", who:"Everyone",
+   l:"Opportunities come through people. Musk met his PayPal partners through business; Huang co-founded Nvidia with two friends at a Denny's. Be useful to people before you need them.",
+   d:"Reach out to one person who's doing something you admire. Ask one specific question, not 'can I pick your brain'.",
+   q:"Who did you contact and what did you ask?" },
+ { t:"Marketing & stories", who:"Nike, Apple",
+   l:"People don't buy products, they buy stories about who they'll become. Nike doesn't sell shoes, it sells 'you're an athlete'.",
+   d:"Write the story your business would tell. Who does the customer become when they buy from you?",
+   q:"What one sentence would you put on a billboard?" },
+ { t:"Make decisions fast", who:"Jeff Bezos",
+   l:"Bezos splits decisions into one-way doors (hard to undo — go slow) and two-way doors (easy to undo — go fast). Most decisions are two-way doors.",
+   d:"List 3 decisions you've been putting off. Mark each one-way or two-way. Make one two-way decision right now.",
+   q:"What did you decide, and why did you wait so long?" },
+ { t:"Work ethic", who:"Musk, Huang",
+   l:"Both are known for very long hours, but the real lesson is intensity on what matters. An hour of deep focus beats four hours half-distracted.",
+   d:"Do one 45-minute session today with your phone in another room on your most important task.",
+   q:"How much did you get done vs a normal 45 minutes?" },
+ { t:"Ask better questions", who:"Great leaders",
+   l:"Leaders don't have all the answers; they ask questions that get to the truth. 'Why?' five times in a row often finds the real cause of a problem.",
+   d:"Pick a problem in your life. Ask 'why?' five times, writing each answer.",
+   q:"What was the real cause you found at the bottom?" },
+ { t:"Study a company", who:"Investors",
+   l:"Investors learn by pulling businesses apart: how they make money, who their customers are, what could kill them.",
+   d:"Pick one company. Write: how it makes money, its biggest cost, its moat, and its biggest risk.",
+   q:"Would you buy shares in it? Why or why not?" },
+ { t:"Ethics & trust", who:"Long-term winners",
+   l:"Trust takes years to build and seconds to lose. Companies that cheat customers or lie to investors (Enron, FTX) collapse. Your reputation is the business you carry everywhere.",
+   d:"Think of a company you stopped trusting. Write what they did and what it cost them.",
+   q:"What's one rule you'll never break in business?" },
+ { t:"Your mission", who:"Musk, Huang",
+   l:"Musk's mission: make life multi-planetary. Nvidia's: accelerate computing. A big mission attracts great people and keeps you going when things are hard.",
+   d:"Write your own mission in one sentence. Make it big enough to be a bit scary.",
+   q:"Why does this mission matter to you personally?" },
+ { t:"Make a real plan", who:"You",
+   l:"A plan turns a dream into steps. Good plans have a goal, a deadline, and the very next action.",
+   d:"Write: 1-year goal, 3-month goal, this week's goal, and the next action you'll do tomorrow.",
+   q:"What could stop you, and how will you deal with it?" },
+ { t:"Do the thing", who:"You",
+   l:"Every company started with one person doing one small action. Knowledge without action is just entertainment.",
+   d:"Take the next action from yesterday's plan. Today. Even if it's tiny.",
+   q:"What did you do, and what happens next?" },
+ { t:"Look back, level up", who:"You",
+   l:"30 days ago you started. Reviewing what worked is how good becomes great.",
+   d:"Re-read your journal from all 30 days (tap the green squares). Pick your 3 biggest lessons.",
+   q:"What will you train on for the next 30 days?" },
+];
+
+const KEY = "founder-training-v1";
+const today = () => new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD
+let S = JSON.parse(localStorage.getItem(KEY) || '{"done":{},"notes":{}}'); // done[i] = date finished
+const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+
+const doneCount = () => Object.keys(S.done).length;
+// Next day unlocks only if the last one wasn't finished today (one per calendar day).
+function currentIndex() {
+  const n = doneCount();
+  if (n === 0) return 0;
+  const last = S.done[n - 1];
+  return last === today() ? n - 1 : Math.min(n, DAYS.length - 1);
+}
+function streak() {
+  const dates = new Set(Object.values(S.done));
+  let d = new Date(), s = 0;
+  if (!dates.has(today())) d.setDate(d.getDate() - 1); // today not done yet doesn't break streak
+  while (dates.has(d.toLocaleDateString("en-CA"))) { s++; d.setDate(d.getDate() - 1); }
+  return s;
+}
+
+let viewing = null;
+function render() {
+  const i = viewing ?? currentIndex();
+  const day = DAYS[i], isDone = i in S.done;
+  const allDone = doneCount() >= DAYS.length;
+  const lockedToday = !isDone && doneCount() > 0 && S.done[doneCount() - 1] === today();
+  document.getElementById("lesson").innerHTML = `
+    <div class="tag">Day ${i + 1} · ${day.who}</div>
+    <h2>${day.t}</h2>
+    <p>${day.l}</p>
+    <h3>💪 Today's drill</h3><p>${day.d}</p>
+    <h3>📝 Journal</h3><p class="who">${day.q}</p>
+    <textarea id="note" placeholder="Write your answer…">${S.notes[i] || ""}</textarea>
+    <div class="row">
+      ${isDone ? `<span class="done-msg">✓ Finished ${S.done[i]}</span>
+                  <button class="ghost" id="saveBtn">Save note</button>`
+               : `<button id="doneBtn">I did the drill ✓</button>`}
+      ${viewing !== null ? `<button class="ghost" id="backBtn">Back to today</button>` : ""}
+    </div>
+    ${isDone && i === currentIndex() && !allDone ? `<p class="who" style="margin-top:12px">Nice. Day ${i + 2} unlocks tomorrow — come back then.</p>` : ""}
+    ${allDone && viewing === null ? `<p class="done-msg" style="margin-top:12px">🏆 All 30 days done. You trained like a founder.</p>` : ""}`;
+  const note = document.getElementById("note");
+  note.oninput = () => { S.notes[i] = note.value; save(); };
+  const db = document.getElementById("doneBtn");
+  if (db) db.onclick = () => {
+    if (!note.value.trim()) { note.focus(); note.placeholder = "Write at least a line first — that's the training."; return; }
+    S.done[i] = today(); save(); viewing = null; render();
+  };
+  const sb = document.getElementById("saveBtn"); if (sb) sb.onclick = () => { save(); sb.textContent = "Saved ✓"; };
+  const bb = document.getElementById("backBtn"); if (bb) bb.onclick = () => { viewing = null; render(); };
+
+  document.getElementById("streak").textContent = streak();
+  document.getElementById("count").textContent = doneCount();
+  document.getElementById("total").textContent = DAYS.length;
+  const cur = currentIndex();
+  document.getElementById("grid").innerHTML = DAYS.map((d, k) =>
+    `<div class="dot ${k in S.done ? "done" : ""} ${k === i ? "now" : ""} ${!(k in S.done) && k !== cur ? "locked" : ""}"
+          data-k="${k}" title="${d.t}">${k + 1}</div>`).join("");
+  document.querySelectorAll(".dot").forEach(el => el.onclick = () => {
+    const k = +el.dataset.k;
+    if (k in S.done || k === cur) { viewing = k === cur ? null : k; render(); window.scrollTo(0, 0); }
+  });
+}
+render();
+</script>
+</body>
+</html>
