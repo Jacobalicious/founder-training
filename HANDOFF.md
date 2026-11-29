@@ -6,6 +6,7 @@
 
 ## Next
 - Wait for Jacob to try it on his phone; adjust from his feedback.
+- Optional: turn research/business-people.md into new lessons if Jacob wants (not pushed yet; repo is public).
 
 ## Must know
 - Progress is localStorage only (per browser). No server.
