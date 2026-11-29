@@ -4,12 +4,15 @@
 - 120 words (terms.js), 4 per day, each block matching that day's lesson.
 - 90 challenges (activities.js): pick / slider guess / sort into bins / tap in order. Drill + journal writing removed (Jacob dislikes writing).
 - Research notes: research/business-people.md.
+- Habit features (2026-11-29): flickering streak flame, 🧊 streak freezes (1 per 7-day streak, max 2), escalating skip penalty (75/150/225…, max 300), 2-minute mode (words + 4-question quiz, half XP), resume mid-quiz, bonus days (~1 in 4, double XP + extra prize), level-up prize, Sunday weekly recap (also in Me tab), app-icon badge, daily reminder (.ics calendar alarm + Android periodicSync notifications).
+- Prizes tab: 40 animated SVG characters (prizes.js, rarities) + user's own pics stored in IndexedDB on the phone (hidden until won). Not pulled from Pinterest by design (scraping/copyright; repo is public).
 
 ## In progress
 - Nothing half-done. All code committed.
 - Latest commits may not be pushed yet: Jacob runs `git push` himself (auto-mode blocked Claude's push). Check `git status -sb` for "ahead".
 
 ## Next
+- Jacob tests the new habit features + prizes on his phone (calendar alarm on iPhone is the least certain part).
 - Jacob tests the challenges on his phone; fix whatever he reports (tap logic was only checked by screenshot, not by clicking through).
 - Ideas if he wants more fun: more challenge types, a daily streak reward, replaying past days' challenges.
 
@@ -17,5 +20,5 @@
 - Live: https://jacobalicious.github.io/founder-training/ (repo Jacobalicious/founder-training, PUBLIC, Pages from main).
 - Progress is localStorage only (key founder-training-v2). Old journal notes stay in S.notes but are no longer shown.
 - activities.js helpers (P/G/S/O) are inside an IIFE: a global `S` clashes with app state `S` and blanks the app.
-- Bump the cache name in sw.js (now founder-v5) when files change; add new files to its list.
+- Bump the cache name in sw.js (now founder-v6) when files change; add new files to its list.
 - Headless Edge test: copy index.html to _test.html with a localStorage-setting script before lessons.js; screenshots at scale 0.5 look cut off on the right (a quirk, not a bug). The current day comes from `done`, not `prog.day`.

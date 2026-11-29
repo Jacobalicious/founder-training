@@ -7,6 +7,7 @@ Phone-first web app (installable PWA) that trains Jacob daily in business thinki
 - `lessons.js` — `DAYS`: 30 daily lessons (title, who, lesson, drill, journal question).
 - `activities.js` — `ACTS`: 3 interactive challenges per day (pick, slider guess, sort into bins, tap in order). Helpers are scoped inside an IIFE: a global `S` would clash with app state.
 - `terms.js` — `TERMS`: ~125 business words `[term, meaning, example]`. 4 unlock per day in array order; day 30 gets the remainder. Keep easy→hard ordering.
+- `prizes.js` — 40 collectible SVG characters (`prizeSVG(i)`, rarity by index). User's own prize pics live in IndexedDB `founder-pics`, never in the repo.
 - `sw.js` + `manifest.json` + `icon-*.png` — installable/offline support. Bump the cache name in `sw.js` if caching ever looks stale.
 
 ## How it works

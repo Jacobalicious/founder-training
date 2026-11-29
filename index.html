@@ -72,6 +72,29 @@
   @keyframes fly { to { transform:translate(var(--x),var(--y)) rotate(540deg); opacity:0; } }
   details summary { cursor:pointer; font-weight:700; }
   ol { padding-left:20px; line-height:1.6; }
+  .bonus { background:linear-gradient(135deg,#3b2a05,#2a1640); border:1px solid var(--gold); }
+  .flame { display:inline-block; transform-origin:bottom center; animation:flick 1.2s ease-in-out infinite; }
+  .flame.off { filter:grayscale(1); opacity:.5; animation:none; }
+  @keyframes flick { 50% { transform:scale(1.08) rotate(-3deg); } }
+  .pzgrid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:12px; }
+  .pzc { aspect-ratio:120/140; border-radius:12px; overflow:hidden; border:2px solid var(--line); background:#0b0e13; cursor:pointer;
+    display:grid; place-items:center; font-size:26px; font-weight:800; color:#2a3240; }
+  .pzc svg, .pzc img { width:100%; height:100%; object-fit:cover; display:block; }
+  .pzc.lock { cursor:default; }
+  .r0 { border-color:#9ca3af55; } .r1 { border-color:#60a5fa; } .r2 { border-color:#c084fc; box-shadow:0 0 10px #c084fc66; }
+  .r3 { border-color:#facc15; box-shadow:0 0 14px #facc1599; } .ru { border-color:#f472b6; }
+  .pz .bob { animation:bob 3s ease-in-out infinite; }
+  @keyframes bob { 50% { transform:translateY(-2px); } }
+  .pz .eye { transform-box:fill-box; transform-origin:center; animation:blink 4.5s infinite; }
+  @keyframes blink { 0%,93%,100% { transform:scaleY(1); } 96% { transform:scaleY(.1); } }
+  .pz .tw { transform-box:fill-box; transform-origin:center; animation:tw 1.6s ease-in-out infinite; }
+  @keyframes tw { 50% { opacity:.15; transform:scale(.4); } }
+  .pz .halo { animation:tw 2.4s ease-in-out infinite; transform-box:fill-box; transform-origin:center; }
+  .ov { position:fixed; inset:0; background:#000c; z-index:20; display:grid; place-items:center; padding:20px; }
+  .ov .pzc { width:min(78vw,340px); cursor:default; animation:pop .7s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes pop { 0% { transform:scale(.2) rotateY(180deg); opacity:0; } 100% { transform:none; opacity:1; } }
+  .ov .cap { text-align:center; margin-top:14px; }
+  input[type=time] { background:#0b0e13; color:var(--ink); border:1px solid var(--line); border-radius:12px; padding:10px; font:inherit; font-size:18px; }
 </style>
 </head>
 <body>
@@ -79,10 +102,13 @@
 <nav>
   <button data-tab="today"><span>🔥</span>Today</button>
   <button data-tab="terms"><span>📖</span>Words</button>
+  <button data-tab="prizes"><span>🎁</span>Prizes</button>
   <button data-tab="me"><span>🏆</span>Me</button>
 </nav>
+<input type="file" id="picin" accept="image/*" multiple hidden>
 
 <script src="lessons.js"></script>
+<script src="prizes.js"></script>
 <script src="terms.js"></script>
 <script src="activities.js"></script>
 <script>
@@ -94,7 +120,17 @@ const daysAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return 
 let S = JSON.parse(localStorage.getItem(KEY) || "null") || { done:{}, notes:{}, xp:0, known:{}, penalized:{}, prog:null };
 const old = JSON.parse(localStorage.getItem("founder-training-v1") || "null"); // carry over the first version
 if (old && !S.migrated) { S.done = old.done || {}; S.notes = old.notes || {}; S.xp = Object.keys(S.done).length * 50; S.migrated = 1; }
-const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+S = Object.assign({ freezes:0, frozen:{}, prizes:{}, xpAt:{}, qlog:{}, remind:"19:00" }, S);
+const save = () => { localStorage.setItem(KEY, JSON.stringify(S)); syncState(); };
+const doneToday = () => Object.values(S.done).includes(today());
+
+// ---------- bonus days (about 1 in 4, same for everyone on a given date) ----------
+const isBonus = (d = today()) => { let h = 7; for (const c of d) h = (h * 31 + c.charCodeAt(0)) % 100003; return h % 4 === 0; };
+function gain(n) {                  // every XP gain goes through here: doubles on bonus days, catches level-ups
+  const before = level(); n *= isBonus() ? 2 : 1; S.xp += n;
+  if (level() > before) { toast(`⬆️ Level up: ${LEVELS[level()][1]}!`); drawPrize(2); }
+  return n;
+}
 
 const LEVELS = [[0,"Intern"],[150,"Hustler"],[400,"Manager"],[800,"Founder"],[1300,"CEO"],[2000,"Tycoon"],[3000,"Legend"]];
 const level = () => { let k = 0; LEVELS.forEach((l, j) => { if (S.xp >= l[0]) k = j; }); return k; };
@@ -109,28 +145,31 @@ const unlockedTerms = () => { const out = []; for (let i = 0; i <= currentIndex(
 function streak() {
   const dates = new Set(Object.values(S.done));
   let n = dates.has(today()) ? 0 : 1, s = 0;
-  while (dates.has(daysAgo(n))) { s++; n++; }
+  while (dates.has(daysAgo(n)) || S.frozen[daysAgo(n)]) { if (dates.has(daysAgo(n))) s++; n++; }  // frozen days keep it alive
   return s;
 }
 
-// ---------- skipping costs XP ----------
+// ---------- skipping costs XP (more for each day in a row), freezes save you ----------
 let penaltyMsg = "";
 (function applyPenalty() {
   const n = doneCount();
   if (!n || n >= DAYS.length) return;
-  const last = S.done[n - 1];
-  let missed = 0;
-  for (let k = 1; k < 60; k++) {          // walk back from yesterday to the last day you trained
-    const d = daysAgo(k);
-    if (d <= last) break;
-    if (!S.penalized[d]) { S.penalized[d] = 1; missed++; }
-  }
-  if (missed) {
-    const lost = Math.min(S.xp, missed * 75);
-    S.xp -= lost; save();
-    penaltyMsg = `💀 You skipped ${missed} day${missed > 1 ? "s" : ""}. Lost ${lost} XP and your streak. Billionaires don't skip — win it back today.`;
-  }
+  const last = S.done[n - 1], missed = [];
+  for (let k = 1; k < 60; k++) { const d = daysAgo(k); if (d <= last) break; missed.unshift(d); }  // oldest first
+  let run = 0, lost = 0, hit = 0, froze = 0;
+  missed.forEach(d => {
+    if (S.frozen[d]) return;
+    if (S.penalized[d]) { run++; return; }
+    if (S.freezes > 0 && run === 0) { S.freezes--; S.frozen[d] = 1; froze++; return; }
+    run++; hit++; S.penalized[d] = 1; lost += Math.min(300, 75 * run);
+  });
+  const msgs = [];
+  if (froze) msgs.push(`🧊 A streak freeze saved ${froze} missed day${froze > 1 ? "s" : ""}. Streak still alive.`);
+  if (hit) { lost = Math.min(S.xp, lost); S.xp -= lost;
+    msgs.push(`💀 You skipped ${hit} day${hit > 1 ? "s" : ""}. Lost ${lost} XP${run > 1 ? " (each day in a row costs more)" : ""} and your streak. Win it back today.`); }
+  if (froze || hit) { penaltyMsg = msgs.join("<br>"); save(); }
 })();
+if (S.xpAt[today()] === undefined) { S.xpAt[today()] = S.xp; Object.keys(S.xpAt).sort().slice(0, -30).forEach(d => delete S.xpAt[d]); }
 
 // ---------- quiz ----------
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -139,14 +178,16 @@ function makeQ(ti) {
   return { ti, mode: Math.random() < .5 ? 0 : 1, opts: shuffle([ti, ...pool]), picked: null };
 }
 const weakest = (list, n) => shuffle([...list]).sort((a, b) => (S.known[a] || 0) - (S.known[b] || 0)).slice(0, n);
-let quiz = null;   // {qs:[], at, right, kind:'day'|'practice'}
-function startQuiz(kind, terms) { quiz = { kind, qs: terms.map(makeQ), at: 0, right: 0 }; render(); }
+// {qs:[], at, right, kind:'day'|'practice'}; a half-done day quiz is saved in S.prog so closing the app doesn't lose it
+let quiz = S.prog && S.prog.quiz && S.prog.day === currentIndex() ? S.prog.quiz : null;
+function startQuiz(kind, terms) { quiz = { kind, qs: terms.map(makeQ), at: 0, right: 0 }; if (kind === "day") { S.prog.quiz = quiz; save(); } render(); }
 function answer(k) {
   const q = quiz.qs[quiz.at];
   if (q.picked !== null) return;
   q.picked = k;
-  if (k === q.ti) { quiz.right++; S.known[q.ti] = (S.known[q.ti] || 0) + 1; S.xp += quiz.kind === "day" ? 5 : 2; }
-  else { S.known[q.ti] = (S.known[q.ti] || 0) - 1; quiz.qs.push(makeQ(q.ti)); } // wrong ones come back until you get them
+  const ql = S.qlog[today()] = S.qlog[today()] || [0, 0];
+  if (k === q.ti) { ql[0]++; quiz.right++; S.known[q.ti] = (S.known[q.ti] || 0) + 1; gain(quiz.kind === "day" ? 5 : 2); }
+  else { ql[1]++; S.known[q.ti] = (S.known[q.ti] || 0) - 1; quiz.qs.push(makeQ(q.ti)); } // wrong ones come back until you get them
   save(); render();
 }
 
@@ -159,9 +200,40 @@ const termCard = ti => { const [t, m, ex] = TERMS[ti]; const k = Math.max(0, Mat
 function header() {
   const L = level(), lo = LEVELS[L][0], hi = (LEVELS[L + 1] || [lo + 1000])[0];
   return `<div class="top"><div class="lvl">${LEVELS[L][1]}<small>${S.xp} XP${LEVELS[L + 1] ? ` · ${hi - S.xp} to ${LEVELS[L + 1][1]}` : ""}</small></div>
-    <div class="pills"><span class="pill">🔥 ${streak()}</span><span class="pill">✅ ${doneCount()}/${DAYS.length}</span></div></div>
+    <div class="pills">${flame()}${S.freezes ? `<span class="pill">🧊 ${S.freezes}</span>` : ""}<span class="pill">✅ ${doneCount()}/${DAYS.length}</span></div></div>
     <div class="bar"><i style="width:${Math.min(100, (S.xp - lo) / (hi - lo) * 100)}%"></i></div>
     ${penaltyMsg ? `<div class="card warn">${penaltyMsg}</div>` : ""}`;
+}
+
+const flame = () => { const s = streak(); return `<span class="pill"><span class="flame ${s ? "" : "off"}" style="font-size:${Math.min(1.7, 1 + s * .06).toFixed(2)}em">🔥</span> ${s}</span>`; };
+const nextFreeze = () => (Math.floor(streak() / 7) + 1) * 7;
+function streakCard() {
+  const s = streak();
+  return `<div class="card center"><div class="big"><span class="flame ${s ? "" : "off"}" style="font-size:${Math.min(2, 1 + s * .08)}em">🔥</span></div>
+    <h2>${s}-day streak</h2><p class="dim">${7 - s % 7} more day${7 - s % 7 > 1 ? "s" : ""} to day ${nextFreeze()}: 🧊 a streak freeze + an Epic prize.
+    ${S.freezes ? `<br>You hold ${S.freezes} freeze${S.freezes > 1 ? "s" : ""} (max 2). Miss a day and one saves your streak.` : ""}</p></div>`;
+}
+function bonusCard() { return isBonus() && !doneToday() ? `<div class="card bonus center"><b>🎰 BONUS DAY</b><br><span class="dim">Double XP and an extra prize today.</span></div>` : ""; }
+
+// ---------- weekly recap ----------
+function recap() {
+  const from = daysAgo(6), inWeek = d => d >= from;
+  const days = Object.entries(S.done).filter(([, d]) => inWeek(d)).map(([i]) => +i);
+  const startXp = S.xpAt[Object.keys(S.xpAt).sort().find(inWeek)] ?? S.xp;
+  const q = Object.entries(S.qlog).filter(([d]) => inWeek(d)).reduce((a, [, v]) => [a[0] + v[0], a[1] + v[1]], [0, 0]);
+  const pz = Object.values(S.prizes).filter(inWeek).length, words = days.reduce((a, i) => a + termsFor(i).length, 0);
+  const verdict = days.length >= 7 ? "Perfect week. That's founder behaviour. 👑" : days.length >= 5 ? "Strong week. Close the gaps next week." : days.length >= 1 ? "Some days missed. Next week, every day." : "Zero days. Start again today. 💀";
+  return `<h3>📊 Your week</h3>
+    <p style="margin:2px 0">📅 Days trained: <b>${days.length}/7</b></p>
+    <p style="margin:2px 0">📖 New words: <b>${words}</b></p>
+    <p style="margin:2px 0">🎯 Quiz accuracy: <b>${q[0] + q[1] ? Math.round(q[0] / (q[0] + q[1]) * 100) + "%" : "-"}</b></p>
+    <p style="margin:2px 0">💰 XP change: <b>${S.xp - startXp >= 0 ? "+" : ""}${S.xp - startXp}</b></p>
+    <p style="margin:2px 0">🎁 Prizes won: <b>${pz}</b> · 🔥 Streak: <b>${streak()}</b></p>
+    <p style="margin-top:10px">${verdict}</p>`;
+}
+function recapCard() {
+  return new Date().getDay() === 0 && S.recapSeen !== today()
+    ? `<div class="card">${recap()}<button class="btn ghost" onclick="S.recapSeen=today();save();render()">Got it</button></div>` : "";
 }
 
 function quizView() {
@@ -175,7 +247,7 @@ function quizView() {
        <button class="btn" onclick="nextQ()">${quiz.at + 1 < quiz.qs.length ? "Next →" : "Finish"}</button>` : ""}</div>`;
 }
 function nextQ() {
-  quiz.at++;
+  quiz.at++; save();
   if (quiz.at >= quiz.qs.length) {
     if (quiz.kind === "day") { finishDay(); return; }
     const r = quiz.right; quiz = null; toast(`Practice done: ${r} right`); render(); return;
@@ -186,7 +258,7 @@ function nextQ() {
 function todayView() {
   if (quiz) return header() + quizView();
   const cur = currentIndex(), i = viewing ?? cur, day = DAYS[i], isDone = i in S.done;
-  let h = header();
+  let h = header() + (viewing === null ? recapCard() + bonusCard() : "");
   if (doneCount() >= DAYS.length && viewing === null)
     return h + `<div class="card center"><div class="big">🏆</div><h2>All 30 days done</h2><p>You trained like a founder. Keep your words sharp with practice.</p>
       <button class="btn" onclick="startQuiz('practice', weakest(unlockedTerms(), 10))">Practice 10 words</button></div>`;
@@ -197,16 +269,18 @@ function todayView() {
       ${viewing !== null ? `<p>${day.l}</p>` : ""}
       ${viewing !== null ? `<button class="btn ghost" onclick="viewing=null;render()">Back</button>` :
         `<button class="btn" onclick="startQuiz('practice', weakest(unlockedTerms(), 10))">Bonus: practice 10 words (+XP)</button>`}</div>`;
-    return h;
+    return h + (viewing === null ? streakCard() : "");
   }
   if (!S.prog || S.prog.day !== i) S.prog = { day: i, step: 0 };
   const st = S.prog.step, steps = `<div class="steps">${[0,1,2,3].map(k => `<i class="${k <= st ? "on" : ""}"></i>`).join("")}</div>`;
   const head = `<div class="tag">Day ${i + 1} · ${day.who}</div><h2>${day.t}</h2>${steps}`;
-  if (st === 0) h += `<div class="card">${head}<p style="margin-top:14px">${day.l}</p><button class="btn" onclick="step(1)">Got it →</button></div>`;
-  if (st === 1) h += `<div class="card">${head}<h3 style="margin-top:14px">📖 New business words</h3><p class="dim">Learn these — the quiz at the end checks them.</p>
-      ${termsFor(i).map(termCard).join("")}<button class="btn" onclick="step(2)">I know them →</button></div>`;
+  if (st === 0) h += `<div class="card">${head}<p style="margin-top:14px">${day.l}</p><button class="btn" onclick="step(1)">Got it →</button>
+      <button class="btn ghost" onclick="S.prog.quick=1;step(1)">⏱️ Short on time? 2-minute mode</button>
+      <p class="dim" style="margin-top:8px;font-size:13px">2-minute mode: just the words and a short quiz. Keeps your streak, half the XP. The lesson stays in the 30-day map.</p></div>`;
+  if (st === 1) h += `<div class="card">${head}${S.prog.quick ? `<p class="tag" style="margin-top:10px;color:var(--gold)">⏱️ 2-minute mode</p>` : ""}<h3 style="margin-top:14px">📖 New business words</h3><p class="dim">Learn these — the quiz at the end checks them.</p>
+      ${termsFor(i).map(termCard).join("")}<button class="btn" onclick="step(S.prog.quick ? 3 : 2)">I know them →</button></div>`;
   if (st === 2) h += actView(i, head);
-  if (st === 3) { startQuiz("day", shuffle([...termsFor(i), ...weakest(unlockedTerms().filter(k => !termsFor(i).includes(k)), 2)])); return ""; }
+  if (st === 3) { startQuiz("day", shuffle([...termsFor(i), ...(S.prog.quick ? [] : weakest(unlockedTerms().filter(k => !termsFor(i).includes(k)), 2))])); return ""; }
   return h;
 }
 // ---------- challenges (tap / slide / sort / order) ----------
@@ -234,7 +308,7 @@ function actView(i, head) {
   return `<div class="card">${head}<h3 style="margin-top:14px">🎮 Challenge ${n + 1}/${acts.length}</h3><p style="font-size:17px">${a.q}</p>${body}
     ${A.done ? `<p class="dim" style="margin-top:12px">💡 ${a.why}</p><button class="btn" onclick="actNext()">${n + 1 < acts.length ? "Next challenge →" : "On to the quiz →"}</button>` : ""}</div>`;
 }
-function actWin(xp) { A.done = true; S.xp += xp; save(); if (xp >= 10) confettiSmall(); toast(`+${xp} XP`); render(); }
+function actWin(xp) { A.done = true; xp = gain(xp); save(); if (xp >= 10) confettiSmall(); toast(`+${xp} XP`); render(); }
 function actPick(k) {
   const a = ACTS[A.day][A.n]; if (A.done || A.wrong.includes(k)) return;
   if (k === a.a) actWin(A.first ? 10 : 3); else { A.first = false; A.wrong.push(k); render(); }
@@ -266,8 +340,124 @@ function confettiSmall() {
 }
 function step(n) { S.prog.step = n; save(); render(); scrollTo(0, 0); }
 function finishDay() {
-  const i = S.prog.day; S.done[i] = today(); S.xp += 50; S.prog = null; quiz = null; penaltyMsg = ""; save();
-  render(); scrollTo(0, 0); confetti(); toast("+50 XP — day complete!");
+  const i = S.prog.day, quick = S.prog.quick; S.done[i] = today(); S.prog = null; quiz = null; penaltyMsg = "";
+  const xp = gain(quick ? 25 : 50);
+  drawPrize(0);
+  if (isBonus()) drawPrize(1);
+  const s = streak();
+  if (s && s % 7 === 0) { S.freezes = Math.min(2, S.freezes + 1); drawPrize(2); setTimeout(() => toast(`🧊 ${s}-day streak! Streak freeze earned`), 2400); }
+  save(); render(); scrollTo(0, 0); confetti(); toast(`+${xp} XP — day complete!`);
+}
+
+// ---------- prizes: drawn characters + your own pics (stored on this phone only) ----------
+let PICS = {};            // key -> object URL, loaded from IndexedDB
+const reveals = [];       // prizes waiting to be shown
+const idb = () => new Promise((ok, no) => { const r = indexedDB.open("founder-pics", 1);
+  r.onupgradeneeded = () => r.result.createObjectStore("pics"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+async function loadPics() {
+  try {
+    const db = await idb(), st = db.transaction("pics").objectStore("pics");
+    await new Promise(ok => { st.openCursor().onsuccess = e => { const c = e.target.result; if (c) { PICS[c.key] = URL.createObjectURL(c.value); c.continue(); } else ok(); }; });
+    render();
+  } catch (e) {}
+}
+async function picTx(fn) { const db = await idb(); const tx = db.transaction("pics", "readwrite"); fn(tx.objectStore("pics")); return new Promise(ok => tx.oncomplete = ok); }
+async function shrink(file) {             // keep GIFs as they are (animations), shrink photos to save space
+  if (file.type === "image/gif") return file;
+  const bm = await createImageBitmap(file), k = Math.min(1, 900 / Math.max(bm.width, bm.height));
+  const c = document.createElement("canvas"); c.width = bm.width * k; c.height = bm.height * k;
+  c.getContext("2d").drawImage(bm, 0, 0, c.width, c.height);
+  return new Promise(ok => c.toBlob(ok, "image/jpeg", .85));
+}
+document.getElementById("picin").onchange = async e => {
+  const files = [...e.target.files]; if (!files.length) return;
+  toast("Adding…");
+  const blobs = await Promise.all(files.map(f => shrink(f).catch(() => null)));
+  const keys = blobs.map((b, j) => b && "u" + Date.now() + "_" + j);
+  await picTx(st => blobs.forEach((b, j) => b && st.put(b, keys[j])));
+  blobs.forEach((b, j) => { if (b) PICS[keys[j]] = URL.createObjectURL(b); });
+  e.target.value = ""; toast(`🎴 ${keys.filter(Boolean).length} mystery pic${files.length > 1 ? "s" : ""} added to the prize pool`); render();
+};
+async function delPic(k) { await picTx(st => st.delete(k)); delete PICS[k]; delete S.prizes[k]; save(); closeOv(); render(); }
+
+const genIds = () => [...Array(GEN_COUNT).keys()].map(i => "g" + i);
+const rarOf = id => id[0] === "g" ? prizeRarity(+id.slice(1)) : -1;
+function drawPrize(min) {
+  const ownFree = Object.keys(PICS).filter(k => !S.prizes[k]);
+  let id = null;
+  if (ownFree.length && min === 0 && Math.random() < .5) id = ownFree[Math.random() * ownFree.length | 0];
+  if (!id) {
+    const x = Math.random(); let r = Math.max(min, x < .03 ? 3 : x < .13 ? 2 : x < .4 ? 1 : 0);
+    const free = genIds().filter(g => !S.prizes[g]);
+    for (; r >= 0 && !id; r--) { const f = free.filter(g => rarOf(g) === r); if (f.length) id = f[Math.random() * f.length | 0]; }
+    if (!id && free.length) id = free[0];
+    if (!id && ownFree.length) id = ownFree[0];
+  }
+  if (!id) { S.xp += 20; toast("🎁 Collection complete! +20 XP instead"); return; }
+  S.prizes[id] = today(); reveals.push(id); save();
+  setTimeout(showReveal, 900);
+}
+const prizeArt = id => id[0] === "g" ? prizeSVG(+id.slice(1)) : `<img src="${PICS[id]}" alt="">`;
+function prizeOverlay(id, isNew) {
+  const r = rarOf(id), [rn, rc] = r < 0 ? ["Your pic", "#f472b6"] : RARITY[r];
+  const name = r < 0 ? "From your collection" : prizeName(+id.slice(1));
+  return `<div><div class="pzc pz ${r < 0 ? "ru" : "r" + r}">${prizeArt(id)}</div>
+    <div class="cap">${isNew ? `<div class="tag" style="color:var(--gold)">✨ New prize!</div>` : ""}
+      <h2 style="margin:4px 0;color:${rc}">${rn}</h2><p>${name}</p>
+      <button class="btn" onclick="closeOv()">${isNew ? "Add to collection" : "Close"}</button>
+      ${r < 0 && !isNew ? `<button class="btn ghost" onclick="delPic('${id}')">Remove this pic</button>` : ""}</div></div>`;
+}
+function openOv(html) { closeOv(true); const d = document.createElement("div"); d.className = "ov"; d.id = "ov"; d.innerHTML = html; document.body.append(d); }
+function closeOv(silent) { const o = document.getElementById("ov"); if (o) o.remove(); if (!silent) setTimeout(showReveal, 250); }
+function showReveal() {
+  if (document.getElementById("ov") || !reveals.length) return;
+  const id = reveals.shift(); openOv(prizeOverlay(id, true)); if (rarOf(id) >= 2) confetti();
+}
+const showPrize = id => { openOv(prizeOverlay(id, false)); };
+
+function prizesView() {
+  const gens = genIds(), own = Object.keys(PICS), got = [...gens, ...own].filter(id => S.prizes[id]).length, total = gens.length + own.length;
+  const ownGot = own.filter(k => S.prizes[k]), ownHidden = own.length - ownGot.length;
+  return header() + `<div class="card"><h3>🎁 Collection ${got}/${total}</h3>
+    <div class="bar"><i style="width:${got / total * 100}%"></i></div>
+    <p class="dim" style="font-size:13px">1 prize per day trained · 🎰 bonus days +1 · every 7-day streak = Epic+ · every level-up = Epic+</p>
+    <div class="pzgrid">${gens.map(id => S.prizes[id] ? `<div class="pzc pz r${rarOf(id)}" onclick="showPrize('${id}')">${prizeArt(id)}</div>`
+      : `<div class="pzc lock r${rarOf(id)}">?</div>`).join("")}</div>
+    <p class="dim" style="margin-top:10px;font-size:13px">${RARITY.map(([n, c], r) => `<span style="color:${c}">■</span> ${n} ${gens.filter(g => rarOf(g) === r && S.prizes[g]).length}/${gens.filter(g => rarOf(g) === r).length}`).join(" · ")}</p></div>
+    <div class="card"><h3>🎴 Your own pics</h3>
+      <p class="dim">Save pics or GIFs from Pinterest to your phone, then add them here. They stay hidden until you win them. Stored only on this phone.</p>
+      ${ownHidden ? `<p>🎴 <b>${ownHidden}</b> mystery pic${ownHidden > 1 ? "s" : ""} waiting in the prize pool</p>` : ""}
+      ${ownGot.length ? `<div class="pzgrid">${ownGot.map(k => `<div class="pzc ru" onclick="showPrize('${k}')">${prizeArt(k)}</div>`).join("")}</div>` : ""}
+      <button class="btn" onclick="document.getElementById('picin').click()">➕ Add pics</button></div>`;
+}
+
+// ---------- reminders: calendar alarm (works everywhere) + Android notifications + home-screen badge ----------
+function syncState() {
+  try {
+    if (navigator.setAppBadge) doneToday() ? navigator.clearAppBadge() : navigator.setAppBadge(1);
+    if (window.caches && location.protocol.startsWith("http")) caches.open("founder-state").then(c => c.put("state", new Response(JSON.stringify(
+      { last: doneToday() ? today() : "", day: currentIndex() + 1, streak: streak(), hour: +S.remind.split(":")[0] }))));
+  } catch (e) {}
+}
+function calendarReminder() {
+  const [hh, mm] = S.remind.split(":"), d = new Date(); d.setDate(d.getDate() + (doneToday() ? 1 : 0));
+  const ymd = fmt(d).replace(/-/g, ""), url = location.href.split("#")[0].split("?")[0];
+  const ics = ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Founder Training//EN","BEGIN:VEVENT",`UID:founder-daily-${Date.now()}@founder`,
+    `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`,`DTSTART:${ymd}T${hh}${mm}00`,"DURATION:PT15M","RRULE:FREQ=DAILY",
+    "SUMMARY:🔥 Founder Training: don't break the streak",`URL:${url}`,`DESCRIPTION:Open the app: ${url}`,
+    "BEGIN:VALARM","TRIGGER:PT0M","ACTION:DISPLAY","DESCRIPTION:Founder Training time 🔥","END:VALARM","END:VEVENT","END:VCALENDAR"].join("\r\n");
+  const a = document.createElement("a"); a.href = "data:text/calendar;charset=utf-8," + encodeURIComponent(ics); a.download = "founder-reminder.ics";
+  document.body.append(a); a.click(); a.remove();
+}
+async function pushReminder() {
+  try {
+    if (!("Notification" in window)) throw 0;
+    if (await Notification.requestPermission() !== "granted") { toast("Notifications blocked. Use the calendar reminder"); return; }
+    const reg = await navigator.serviceWorker.ready;
+    if (!reg.periodicSync) throw 0;
+    await reg.periodicSync.register("remind", { minInterval: 6 * 3600 * 1000 });
+    S.push = 1; save(); toast("🔔 Notifications on"); render();
+  } catch (e) { toast("Not supported on this phone. Use the calendar reminder"); }
 }
 
 function termsView() {
@@ -287,7 +477,15 @@ function meView() {
       `<div class="dot ${k in S.done ? "done" : ""} ${k === cur && !(k in S.done) ? "now" : ""}" ${k in S.done ? `onclick="viewing=${k};tab='today';render()"` : ""}>${k + 1}</div>`).join("")}</div>
     <p class="dim" style="margin-top:10px">Tap a green day to re-read its lesson.</p></div>
     <div class="card"><h3>📈 Ranks</h3>${LEVELS.map(([x, n], k) => `<p style="margin:2px 0" class="${k > level() ? "dim" : ""}">${k <= level() ? "✅" : "🔒"} ${n} — ${x} XP</p>`).join("")}
-    <p class="dim" style="margin-top:8px">+50 XP per day · up to +10 per challenge · +5 per quiz answer · <b style="color:var(--bad)">−75 XP for every day you skip</b></p></div>
+    <p class="dim" style="margin-top:8px">+50 XP per day (+25 in 2-minute mode) · up to +10 per challenge · +5 per quiz answer · 🎰 bonus days double it all.<br>
+      <b style="color:var(--bad)">Skipping: −75 XP the first day, −150 the second in a row, −225 the third… (max −300 a day).</b> 🧊 Freezes (earned every 7-day streak) cover a missed day.</p></div>
+    <div class="card">${recap()}</div>
+    <div class="card"><h3>⏰ Daily reminder</h3>
+      <p>Remind me at <input type="time" value="${S.remind}" onchange="S.remind=this.value||'19:00';save()"></p>
+      <button class="btn" onclick="calendarReminder()">📅 Add daily alarm to my calendar</button>
+      <p class="dim" style="font-size:13px;margin-top:8px">Works on iPhone and Android: it adds a repeating event with an alert. If nothing happens, open this app in Safari/Chrome (not from the home screen) and tap again.</p>
+      <button class="btn ghost" onclick="pushReminder()">🔔 ${S.push ? "Notifications on ✓" : "Also try phone notifications (Android)"}</button>
+      <p class="dim" style="font-size:13px;margin-top:8px">The app icon also shows a red badge until today's day is done.</p></div>
     <div class="card"><h3>🔒 Lock-in mode (make it force you)</h3>
       <details><summary>iPhone</summary><ol>
         <li>Open <b>Shortcuts</b> → <b>Automation</b> → <b>+</b> → <b>App</b>.</li>
@@ -302,7 +500,7 @@ function meView() {
 }
 
 function render() {
-  const v = { today: todayView, terms: termsView, me: meView }[tab]();
+  const v = { today: todayView, terms: termsView, prizes: prizesView, me: meView }[tab]();
   if (v !== "") document.getElementById("app").innerHTML = v;
   document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
   const qi = document.getElementById("q");
@@ -324,7 +522,8 @@ function confetti() {
   }
 }
 
-save(); render();
+save(); render(); loadPics();
+if (S.prog && S.prog.day === currentIndex() && (S.prog.step > 0 || S.prog.act)) setTimeout(() => toast("👋 Picked up where you left off"), 400);
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js");
 </script>
 </body>
