@@ -53,6 +53,13 @@
   .dot { aspect-ratio:1; border-radius:6px; background:#222a36; display:grid; place-items:center; font-size:11px; color:var(--dim); }
   .dot.done { background:var(--acc); color:#06210f; font-weight:700; }
   .dot.now { outline:2px solid var(--gold); }
+  .opt.pend { border-color:var(--gold); }
+  .sortitem { background:#0b0e13; border:1px solid var(--gold); border-radius:12px; padding:18px; text-align:center; font-size:18px; font-weight:700; margin:12px 0 4px; }
+  .bins { display:flex; gap:8px; } .bins .opt { text-align:center; font-weight:700; }
+  .log { font-size:14px; margin:6px 0 0; color:var(--dim); }
+  input[type=range] { width:100%; margin:18px 0 6px; accent-color:var(--gold); height:30px; }
+  .gv { text-align:center; font-size:34px; font-weight:800; color:var(--gold); }
+  .shake { animation:shake .35s; } @keyframes shake { 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
   .stars { color:var(--gold); font-size:12px; float:right; }
   nav { position:fixed; left:0; right:0; bottom:0; background:#0b0e13ee; backdrop-filter:blur(8px); border-top:1px solid var(--line);
     display:flex; padding:6px 6px calc(6px + env(safe-area-inset-bottom)); }
@@ -77,6 +84,7 @@
 
 <script src="lessons.js"></script>
 <script src="terms.js"></script>
+<script src="activities.js"></script>
 <script>
 // ---------- state ----------
 const KEY = "founder-training-v2";
@@ -186,8 +194,7 @@ function todayView() {
     h += `<div class="card ${viewing === null ? "center" : ""}">
       ${viewing === null ? `<div class="big">✅</div><h2>Day ${i + 1} done</h2><p class="dim">Day ${i + 2} unlocks tomorrow. Come back — don't break the streak.</p>` : ""}
       <div class="tag" style="margin-top:8px">Day ${i + 1} · ${day.who}</div><h2>${day.t}</h2>
-      ${viewing !== null ? `<p>${day.l}</p><h3>💪 Drill</h3><p>${day.d}</p>` : ""}
-      <h3>📝 ${day.q}</h3><p class="dim">${esc(S.notes[i] || "")}</p>
+      ${viewing !== null ? `<p>${day.l}</p>` : ""}
       ${viewing !== null ? `<button class="btn ghost" onclick="viewing=null;render()">Back</button>` :
         `<button class="btn" onclick="startQuiz('practice', weakest(unlockedTerms(), 10))">Bonus: practice 10 words (+XP)</button>`}</div>`;
     return h;
@@ -198,12 +205,64 @@ function todayView() {
   if (st === 0) h += `<div class="card">${head}<p style="margin-top:14px">${day.l}</p><button class="btn" onclick="step(1)">Got it →</button></div>`;
   if (st === 1) h += `<div class="card">${head}<h3 style="margin-top:14px">📖 New business words</h3><p class="dim">Learn these — the quiz at the end checks them.</p>
       ${termsFor(i).map(termCard).join("")}<button class="btn" onclick="step(2)">I know them →</button></div>`;
-  if (st === 2) h += `<div class="card">${head}<h3 style="margin-top:14px">💪 Today's drill</h3><p>${day.d}</p>
-      <h3>📝 Journal</h3><p class="dim">${day.q}</p>
-      <textarea id="note" placeholder="Do the drill, then write what happened…">${esc(S.notes[i] || "")}</textarea>
-      <button class="btn" id="drillBtn">I did the drill →</button></div>`;
+  if (st === 2) h += actView(i, head);
   if (st === 3) { startQuiz("day", shuffle([...termsFor(i), ...weakest(unlockedTerms().filter(k => !termsFor(i).includes(k)), 2)])); return ""; }
   return h;
+}
+// ---------- challenges (tap / slide / sort / order) ----------
+let A = null;   // live state of the current challenge
+function actView(i, head) {
+  const acts = ACTS[i], n = S.prog.act || 0, a = acts[n];
+  if (!A || A.day !== i || A.n !== n) A = { day: i, n, first: true, done: false, wrong: [], val: a.k === "guess" ? a.min + Math.round((a.max - a.min) / 2 / a.step) * a.step : 0,
+    at: 0, log: [], seq: [], opts: a.k === "order" ? shuffle([...a.items.keys()]) : null };
+  let body = "";
+  if (a.k === "pick") body = a.o.map((o, k) => `<button class="opt ${A.done && k === a.a ? "right" : ""} ${A.wrong.includes(k) ? "wrong" : ""}" onclick="actPick(${k})">${o}</button>`).join("");
+  if (a.k === "guess") {
+    const show = v => a.pre + (+v).toLocaleString() + a.suf;
+    body = A.done ? `<div class="gv">${show(A.val)}</div><p class="center">Answer: <b>${show(a.a)}</b> · ${A.grade}</p>`
+      : `<input type="range" min="${a.min}" max="${a.max}" step="${a.step}" value="${A.val}" oninput="A.val=+this.value;document.getElementById('gv').textContent='${a.pre}'+(+this.value).toLocaleString()+'${a.suf}'">
+         <div class="gv" id="gv">${show(A.val)}</div><button class="btn" onclick="actGuess()">Lock it in 🔒</button>`;
+  }
+  if (a.k === "sort") {
+    body = (A.done ? "" : `<div class="sortitem" id="si">${a.items[A.at][0]}</div><div class="bins">${a.bins.map((b, k) => `<button class="opt" onclick="actSort(${k})">${b}</button>`).join("")}</div>`)
+      + A.log.map(l => `<p class="log">${l}</p>`).join("");
+  }
+  if (a.k === "order") {
+    body = A.seq.map((k, j) => `<p class="log" style="color:var(--acc)">${j + 1}. ${a.items[k]}</p>`).join("")
+      + A.opts.filter(k => !A.seq.includes(k)).map(k => `<button class="opt" id="o${k}" onclick="actOrder(${k})">${a.items[k]}</button>`).join("");
+  }
+  return `<div class="card">${head}<h3 style="margin-top:14px">🎮 Challenge ${n + 1}/${acts.length}</h3><p style="font-size:17px">${a.q}</p>${body}
+    ${A.done ? `<p class="dim" style="margin-top:12px">💡 ${a.why}</p><button class="btn" onclick="actNext()">${n + 1 < acts.length ? "Next challenge →" : "On to the quiz →"}</button>` : ""}</div>`;
+}
+function actWin(xp) { A.done = true; S.xp += xp; save(); if (xp >= 10) confettiSmall(); toast(`+${xp} XP`); render(); }
+function actPick(k) {
+  const a = ACTS[A.day][A.n]; if (A.done || A.wrong.includes(k)) return;
+  if (k === a.a) actWin(A.first ? 10 : 3); else { A.first = false; A.wrong.push(k); render(); }
+}
+function actGuess() {
+  const a = ACTS[A.day][A.n], err = Math.abs(A.val - a.a) / (a.max - a.min);
+  A.grade = err <= .03 ? "🎯 Bang on!" : err <= .12 ? "🔥 Close!" : "😬 Way off. Remember this one.";
+  actWin(err <= .03 ? 10 : err <= .12 ? 6 : 2);
+}
+function actSort(b) {
+  const a = ACTS[A.day][A.n], [item, right] = a.items[A.at];
+  if (b !== right) A.first = false;
+  A.log.push(`${b === right ? "✅" : "❌"} ${item} → ${a.bins[right]}`);
+  A.at++;
+  if (A.at >= a.items.length) { const ok = A.log.filter(l => l.startsWith("✅")).length; actWin(Math.round(10 * ok / a.items.length)); } else render();
+}
+function actOrder(k) {
+  const a = ACTS[A.day][A.n];
+  if (k === A.seq.length) { A.seq.push(k); if (A.seq.length === a.items.length) actWin(A.first ? 10 : 4); else render(); }
+  else { A.first = false; const el = document.getElementById("o" + k); el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake", "wrong"); toast("Not next. Try another"); }
+}
+function actNext() { const n = (S.prog.act || 0) + 1; A = null; if (n < ACTS[S.prog.day].length) { S.prog.act = n; save(); render(); scrollTo(0, 0); } else step(3); }
+function confettiSmall() {
+  for (let k = 0; k < 8; k++) {
+    const s = document.createElement("div"); s.className = "burst"; s.textContent = ["💰","🔥","📈","💎"][k % 4];
+    s.style.left = "50%"; s.style.setProperty("--x", (Math.random() * 240 - 120) + "px"); s.style.setProperty("--y", (Math.random() * -240) + "px");
+    document.body.append(s); setTimeout(() => s.remove(), 1500);
+  }
 }
 function step(n) { S.prog.step = n; save(); render(); scrollTo(0, 0); }
 function finishDay() {
@@ -226,9 +285,9 @@ function meView() {
   const cur = currentIndex();
   return header() + `<div class="card"><h3>🗺️ 30-day map</h3><div class="grid">${DAYS.map((d, k) =>
       `<div class="dot ${k in S.done ? "done" : ""} ${k === cur && !(k in S.done) ? "now" : ""}" ${k in S.done ? `onclick="viewing=${k};tab='today';render()"` : ""}>${k + 1}</div>`).join("")}</div>
-    <p class="dim" style="margin-top:10px">Tap a green day to re-read it and your journal.</p></div>
+    <p class="dim" style="margin-top:10px">Tap a green day to re-read its lesson.</p></div>
     <div class="card"><h3>📈 Ranks</h3>${LEVELS.map(([x, n], k) => `<p style="margin:2px 0" class="${k > level() ? "dim" : ""}">${k <= level() ? "✅" : "🔒"} ${n} — ${x} XP</p>`).join("")}
-    <p class="dim" style="margin-top:8px">+50 XP per day · +5 per quiz answer · <b style="color:var(--bad)">−75 XP for every day you skip</b></p></div>
+    <p class="dim" style="margin-top:8px">+50 XP per day · up to +10 per challenge · +5 per quiz answer · <b style="color:var(--bad)">−75 XP for every day you skip</b></p></div>
     <div class="card"><h3>🔒 Lock-in mode (make it force you)</h3>
       <details><summary>iPhone</summary><ol>
         <li>Open <b>Shortcuts</b> → <b>Automation</b> → <b>+</b> → <b>App</b>.</li>
@@ -246,15 +305,6 @@ function render() {
   const v = { today: todayView, terms: termsView, me: meView }[tab]();
   if (v !== "") document.getElementById("app").innerHTML = v;
   document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
-  const note = document.getElementById("note");
-  if (note) {
-    const i = S.prog.day;
-    note.oninput = () => { S.notes[i] = note.value; save(); };
-    document.getElementById("drillBtn").onclick = () => {
-      if (note.value.trim().length < 15) { note.focus(); note.placeholder = "Write at least a sentence — that's the training."; toast("Write a real answer first ✍️"); return; }
-      step(3);
-    };
-  }
   const qi = document.getElementById("q");
   if (qi) qi.oninput = () => { search = qi.value; const p = qi.selectionStart; render(); const n = document.getElementById("q"); n.focus(); n.setSelectionRange(p, p); };
 }

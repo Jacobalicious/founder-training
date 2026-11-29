@@ -6,7 +6,7 @@
 
 ## Next
 - Wait for Jacob to try it on his phone; adjust from his feedback.
-- Lessons + words rewritten from research/business-people.md (4 words per day match that day lesson). Not pushed yet: push needs Jacob OK.
+- Lessons, words and 90 tap/slide challenges (activities.js) built from research/business-people.md. Drill + journal writing removed (Jacob dislikes writing).
 
 ## Must know
 - Progress is localStorage only (per browser). No server.
