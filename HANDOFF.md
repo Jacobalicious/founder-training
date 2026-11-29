@@ -1,12 +1,21 @@
 ## Done
-- Phone-style PWA: daily lesson, 4 business words/day, drill+journal, must-pass quiz, XP/ranks, streak, skip penalty, Words tab with search + practice, Lock-in mode instructions.
+- Phone PWA: daily lesson → 4 words → 3 interactive challenges → must-pass word quiz. XP/ranks, streak, skip penalty, Words tab, Lock-in mode.
+- 30 lessons (lessons.js) on real founders with real numbers: Munger, Musk, Bezos, Blakely, Walton, Grove, Huang, Buffett, Singleton, Leonard, Inamori, Nadella, Jobs.
+- 120 words (terms.js), 4 per day, each block matching that day's lesson.
+- 90 challenges (activities.js): pick / slider guess / sort into bins / tap in order. Drill + journal writing removed (Jacob dislikes writing).
+- Research notes: research/business-people.md.
 
 ## In progress
-- Nothing. Live at https://jacobalicious.github.io/founder-training/ (repo Jacobalicious/founder-training, public, Pages from main).
+- Nothing half-done. All code committed.
+- Latest commits may not be pushed yet: Jacob runs `git push` himself (auto-mode blocked Claude's push). Check `git status -sb` for "ahead".
 
 ## Next
-- Wait for Jacob to try it on his phone; adjust from his feedback.
-- Lessons, words and 90 tap/slide challenges (activities.js) built from research/business-people.md. Drill + journal writing removed (Jacob dislikes writing).
+- Jacob tests the challenges on his phone; fix whatever he reports (tap logic was only checked by screenshot, not by clicking through).
+- Ideas if he wants more fun: more challenge types, a daily streak reward, replaying past days' challenges.
 
 ## Must know
-- Progress is localStorage only (per browser). No server.
+- Live: https://jacobalicious.github.io/founder-training/ (repo Jacobalicious/founder-training, PUBLIC, Pages from main).
+- Progress is localStorage only (key founder-training-v2). Old journal notes stay in S.notes but are no longer shown.
+- activities.js helpers (P/G/S/O) are inside an IIFE: a global `S` clashes with app state `S` and blanks the app.
+- Bump the cache name in sw.js (now founder-v4) when files change; add new files to its list.
+- Headless Edge test: copy index.html to _test.html with a localStorage-setting script before lessons.js; screenshots at scale 0.5 look cut off on the right (a quirk, not a bug). The current day comes from `done`, not `prog.day`.
