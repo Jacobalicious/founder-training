@@ -6,7 +6,7 @@
 
 ## Next
 - Wait for Jacob to try it on his phone; adjust from his feedback.
-- Optional: turn research/business-people.md into new lessons if Jacob wants (not pushed yet; repo is public).
+- Lessons + words rewritten from research/business-people.md (4 words per day match that day lesson). Not pushed yet: push needs Jacob OK.
 
 ## Must know
 - Progress is localStorage only (per browser). No server.

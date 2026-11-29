@@ -1,5 +1,5 @@
 // Offline support: try the network first (so updates show up), fall back to the saved copy.
-const C = "founder-v2";
+const C = "founder-v3";
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(["./", "index.html", "lessons.js", "terms.js", "manifest.json"]))); });
 self.addEventListener("activate", e => e.waitUntil(clients.claim()));
 self.addEventListener("fetch", e => {
