@@ -117,6 +117,15 @@ const KEY = "founder-training-v2";
 const fmt = d => d.toLocaleDateString("en-CA");           // YYYY-MM-DD in local time
 const today = () => fmt(new Date());
 const daysAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return fmt(d); };
+// Moved off public GitHub Pages to a private Tailscale address: the old site forwards you there with your progress.
+const PRIVATE_URL = "https://hamster.tail50ab6c.ts.net:8444/";
+if (location.hostname.endsWith("github.io")) location.replace(PRIVATE_URL + "#import=" + encodeURIComponent(localStorage.getItem(KEY) || ""));
+const imp = location.hash.match(/^#import=(.+)/);
+if (imp) {
+  try { const inc = JSON.parse(decodeURIComponent(imp[1])), cur = JSON.parse(localStorage.getItem(KEY) || "null");
+    if (inc && (!cur || Object.keys(inc.done || {}).length >= Object.keys(cur.done || {}).length)) localStorage.setItem(KEY, JSON.stringify(inc)); } catch (e) {}
+  history.replaceState(null, "", location.pathname);
+}
 let S = JSON.parse(localStorage.getItem(KEY) || "null") || { done:{}, notes:{}, xp:0, known:{}, penalized:{}, prog:null };
 const old = JSON.parse(localStorage.getItem("founder-training-v1") || "null"); // carry over the first version
 if (old && !S.migrated) { S.done = old.done || {}; S.notes = old.notes || {}; S.xp = Object.keys(S.done).length * 50; S.migrated = 1; }

@@ -17,8 +17,10 @@
 - Ideas if he wants more fun: more challenge types, a daily streak reward, replaying past days' challenges.
 
 ## Must know
-- Live: https://jacobalicious.github.io/founder-training/ (repo Jacobalicious/founder-training, PUBLIC, Pages from main).
+- NEW private home: https://hamster.tail50ab6c.ts.net:8444/ (tailnet only). serve.py (127.0.0.1:8767, hides .git) + `tailscale serve --bg --https=8444 http://127.0.0.1:8767`. This PC (hamster) must be on.
+- Old public site (jacobalicious.github.io/founder-training) now auto-forwards to the private URL with progress in #import=. Once Jacob has moved, make the repo private (`gh repo edit --visibility private --accept-visibility-change-consequences`), which kills Pages.
+- Autostart: a scheduled task for pythonw didn't bind the port (unknown why); autostart.ps1 makes a Startup-folder shortcut instead. Auto mode blocked Claude running it; Jacob runs it.
 - Progress is localStorage only (key founder-training-v2). Old journal notes stay in S.notes but are no longer shown.
 - activities.js helpers (P/G/S/O) are inside an IIFE: a global `S` clashes with app state `S` and blanks the app.
-- Bump the cache name in sw.js (now founder-v6) when files change; add new files to its list.
+- Bump the cache name in sw.js (now founder-v7) when files change; add new files to its list.
 - Headless Edge test: copy index.html to _test.html with a localStorage-setting script before lessons.js; screenshots at scale 0.5 look cut off on the right (a quirk, not a bug). The current day comes from `done`, not `prog.day`.
