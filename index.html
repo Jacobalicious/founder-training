@@ -92,6 +92,17 @@
   .pz .halo { animation:tw 2.4s ease-in-out infinite; transform-box:fill-box; transform-origin:center; }
   .ov { position:fixed; inset:0; background:#000c; z-index:20; display:grid; place-items:center; padding:20px; }
   .ov .pzc { width:min(78vw,340px); cursor:default; animation:pop .7s cubic-bezier(.2,1.6,.4,1); }
+  .cele { text-align:center; max-width:360px; }
+  .cele .trophy { font-size:96px; animation:pop .8s cubic-bezier(.2,1.6,.4,1), bob 1.6s ease-in-out .8s infinite; display:inline-block; }
+  .cele h1 { font-size:34px; margin:6px 0 2px; color:var(--gold); letter-spacing:.5px; }
+  .cele .stats { display:flex; gap:10px; justify-content:center; margin:18px 0; }
+  .cele .stats div { background:#ffffff14; border-radius:14px; padding:10px 12px; min-width:76px; }
+  .cele .stats b { display:block; font-size:22px; }
+  .donecard { background:linear-gradient(160deg,#14532d,#0f172a 70%); border:2px solid #4ade80; }
+  .donecard .big { font-size:72px; animation:bob 1.6s ease-in-out infinite; display:inline-block; }
+  .donecard h1 { font-size:30px; margin:4px 0; color:#4ade80; }
+  .todaypz { display:flex; gap:10px; justify-content:center; margin:12px 0; }
+  .todaypz .pzc { width:84px; }
   @keyframes pop { 0% { transform:scale(.2) rotateY(180deg); opacity:0; } 100% { transform:none; opacity:1; } }
   .ov .cap { text-align:center; margin-top:14px; }
   input[type=time] { background:#0b0e13; color:var(--ink); border:1px solid var(--line); border-radius:12px; padding:10px; font:inherit; font-size:18px; }
@@ -272,8 +283,8 @@ function todayView() {
     return h + `<div class="card center"><div class="big">🏆</div><h2>All 30 days done</h2><p>You trained like a founder. Keep your words sharp with practice.</p>
       <button class="btn" onclick="startQuiz('practice', weakest(unlockedTerms(), 10))">Practice 10 words</button></div>`;
   if (isDone) {
-    h += `<div class="card ${viewing === null ? "center" : ""}">
-      ${viewing === null ? `<div class="big">✅</div><h2>Day ${i + 1} done</h2><p class="dim">Day ${i + 2} unlocks tomorrow. Come back — don't break the streak.</p>` : ""}
+    h += `<div class="card ${viewing === null ? "center donecard" : ""}">
+      ${viewing === null ? doneHero(i) : ""}
       <div class="tag" style="margin-top:8px">Day ${i + 1} · ${day.who}</div><h2>${day.t}</h2>
       ${viewing !== null ? `<p>${day.l}</p>` : ""}
       ${viewing !== null ? `<button class="btn ghost" onclick="viewing=null;render()">Back</button>` :
@@ -348,6 +359,27 @@ function confettiSmall() {
   }
 }
 function step(n) { S.prog.step = n; save(); render(); scrollTo(0, 0); }
+function untilTomorrow() {
+  const n = new Date(), t = new Date(n); t.setHours(24, 0, 0, 0); const m = Math.ceil((t - n) / 60000);
+  return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
+}
+function doneHero(i) {
+  const won = Object.keys(S.prizes).filter(id => S.prizes[id] === today() && !reveals.includes(id));
+  return `<div class="big">✅</div><h1>DONE FOR TODAY</h1>
+    <p><b>Nothing left to do.</b> Go enjoy your day 😎</p>
+    ${won.length ? `<p class="dim" style="margin-bottom:0">Today's prize${won.length > 1 ? "s" : ""}:</p><div class="todaypz">${won.map(id => `<div class="pzc pz ${rarOf(id) < 0 ? "ru" : "r" + rarOf(id)}" onclick="showPrize('${id}')">${prizeArt(id)}</div>`).join("")}</div>` : ""}
+    <p class="dim">🔒 ${i + 2 <= DAYS.length ? `Day ${i + 2}` : "Practice"} unlocks in <b>${untilTomorrow()}</b>. 🔥 ${streak()}-day streak — come back tomorrow to keep it.</p>`;
+}
+let celebrating = false;
+function celebrate(dayNo, xp) {
+  celebrating = true; const n = reveals.length;
+  openOv(`<div class="cele"><div class="trophy">🏆</div><h1>DAY ${dayNo} COMPLETE!</h1>
+    <p style="font-size:18px;margin:0">You're done for today 🎉</p>
+    <div class="stats"><div><b>+${xp}</b>XP</div><div><b>🔥 ${streak()}</b>streak</div><div><b>🎁 ${n}</b>prize${n === 1 ? "" : "s"}</div></div>
+    <button class="btn" onclick="closeOv()">${n ? `🎁 Open my prize${n > 1 ? "s" : ""}` : "Nice!"}</button></div>`);
+  confetti(); setTimeout(confetti, 600); setTimeout(confetti, 1300);
+  if (navigator.vibrate) navigator.vibrate([80, 60, 80, 60, 200]);
+}
 function finishDay() {
   const i = S.prog.day, quick = S.prog.quick; S.done[i] = today(); S.prog = null; quiz = null; penaltyMsg = "";
   const xp = gain(quick ? 25 : 50);
@@ -355,7 +387,7 @@ function finishDay() {
   if (isBonus()) drawPrize(1);
   const s = streak();
   if (s && s % 7 === 0) { S.freezes = Math.min(2, S.freezes + 1); drawPrize(2); setTimeout(() => toast(`🧊 ${s}-day streak! Streak freeze earned`), 2400); }
-  save(); render(); scrollTo(0, 0); confetti(); toast(`+${xp} XP — day complete!`);
+  save(); render(); scrollTo(0, 0); celebrate(i + 1, xp);
 }
 
 // ---------- prizes: drawn characters + your own pics (stored on this phone only) ----------
@@ -420,7 +452,8 @@ function prizeOverlay(id, isNew) {
       ${r < 0 && !isNew ? `<button class="btn ghost" onclick="delPic('${id}')">Remove this pic</button>` : ""}</div></div>`;
 }
 function openOv(html) { closeOv(true); const d = document.createElement("div"); d.className = "ov"; d.id = "ov"; d.innerHTML = html; document.body.append(d); }
-function closeOv(silent) { const o = document.getElementById("ov"); if (o) o.remove(); if (!silent) setTimeout(showReveal, 250); }
+function closeOv(silent) { const o = document.getElementById("ov"); if (o) o.remove(); if (!silent) setTimeout(showReveal, 250);
+  if (!silent && celebrating && !reveals.length) setTimeout(() => { if (document.getElementById("ov")) return; celebrating = false; render(); scrollTo(0, 0); confetti(); toast("✅ All done for today — see you tomorrow!"); }, 300); }
 function showReveal() {
   if (document.getElementById("ov") || !reveals.length) return;
   const id = reveals.shift(); openOv(prizeOverlay(id, true)); if (rarOf(id) >= 2) confetti();
