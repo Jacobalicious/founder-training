@@ -2,7 +2,7 @@
 - Phone PWA: daily lesson → 4 words → 3 interactive challenges → must-pass word quiz. XP/ranks, streak, skip penalty, Words tab, Lock-in mode.
 - 30 lessons (lessons.js) on real founders with real numbers: Munger, Musk, Bezos, Blakely, Walton, Grove, Huang, Buffett, Singleton, Leonard, Inamori, Nadella, Jobs.
 - 120 words (terms.js), 4 per day, each block matching that day's lesson.
-- 90 challenges (activities.js): pick / slider guess / sort into bins / tap in order. Drill + journal writing removed (Jacob dislikes writing).
+- 90 challenges (activities.js): pick / slider / sort / order. Sliders are only for maths now; trivia number guesses became "what is the principle" picks (Jacob: memorising exact numbers is pointless). Drill + journal writing removed.
 - Research notes: research/business-people.md.
 - Habit features (2026-11-29): flickering streak flame, 🧊 streak freezes (1 per 7-day streak, max 2), escalating skip penalty (75/150/225…, max 300), 2-minute mode (words + 4-question quiz, half XP), resume mid-quiz, bonus days (~1 in 4, double XP + extra prize), level-up prize, Sunday weekly recap (also in Me tab), app-icon badge, daily reminder (.ics calendar alarm + Android periodicSync notifications).
 - pics/ (gitignored, served privately): 62 SFW anime femboy pics from safebooru (tag otoko_no_ko, filtered + hand-checked), list in pics/list.json; GIFs = Legendary. Re-download script was /tmp/grab.py (not kept).

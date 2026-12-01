@@ -1,5 +1,5 @@
 // Offline support: try the network first (so updates show up), fall back to the saved copy.
-const C = "founder-v8", STATE = "founder-state";
+const C = "founder-v9", STATE = "founder-state";
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(["./", "index.html", "lessons.js", "terms.js", "activities.js", "prizes.js", "manifest.json"]))); });
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C && k !== STATE).map(k => caches.delete(k)))).then(() => clients.claim())));
 self.addEventListener("fetch", e => {
