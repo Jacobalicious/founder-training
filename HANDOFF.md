@@ -7,7 +7,7 @@
 - Day-complete celebration overlay (trophy, XP/streak/prize stats, "Open my prize") then a big green "DONE FOR TODAY" card with today's prize + unlock countdown.
 - Habit features (2026-11-29): flickering streak flame, 🧊 streak freezes (1 per 7-day streak, max 2), escalating skip penalty (75/150/225…, max 300), 2-minute mode (words + 4-question quiz, half XP), resume mid-quiz, bonus days (~1 in 4, double XP + extra prize), level-up prize, Sunday weekly recap (also in Me tab), app-icon badge, daily reminder (.ics calendar alarm + Android periodicSync notifications).
 - pics/ (gitignored, served privately): 62 SFW anime femboy pics from safebooru (tag otoko_no_ko, filtered + hand-checked), list in pics/list.json; GIFs = Legendary. Re-download script was /tmp/grab.py (not kept).
-- Prizes tab: 40 animated SVG characters (prizes.js) + pics/ art + user's own pics (IndexedDB on the phone, hidden until won). 102 total. Pinterest needs login, so not used.
+- Prizes tab: pics/ art + user's own pics (IndexedDB, hidden until won). The 40 drawn SVG characters (prizes.js) are retired from the pool (Jacob: ugly); already-won ones get swapped for a pics/ one on load. Pinterest needs login, so not used.
 - App moved to a private Tailscale address (see Must know); Claude can push now (worked this session).
 
 ## In progress

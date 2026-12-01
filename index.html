@@ -90,7 +90,7 @@
   .pz .tw { transform-box:fill-box; transform-origin:center; animation:tw 1.6s ease-in-out infinite; }
   @keyframes tw { 50% { opacity:.15; transform:scale(.4); } }
   .pz .halo { animation:tw 2.4s ease-in-out infinite; transform-box:fill-box; transform-origin:center; }
-  .ov { position:fixed; inset:0; background:#000c; z-index:20; display:grid; place-items:center; padding:20px; }
+  .ov { position:fixed; inset:0; background:#05070cf5; z-index:20; display:grid; place-items:center; padding:20px; }
   .ov .pzc { width:min(78vw,340px); cursor:default; animation:pop .7s cubic-bezier(.2,1.6,.4,1); }
   .cele { text-align:center; max-width:360px; }
   .cele .trophy { font-size:96px; animation:pop .8s cubic-bezier(.2,1.6,.4,1), bob 1.6s ease-in-out .8s infinite; display:inline-block; }
@@ -422,8 +422,16 @@ document.getElementById("picin").onchange = async e => {
 async function delPic(k) { await picTx(st => st.delete(k)); delete PICS[k]; delete S.prizes[k]; save(); closeOv(); render(); }
 
 let WEB = [];             // downloaded art in pics/ (private server only, not in git)
-fetch("pics/list.json").then(r => r.json()).then(l => { WEB = l; render(); }).catch(() => {});
-const genIds = () => [...[...Array(GEN_COUNT).keys()].map(i => "g" + i), ...WEB.map(f => "w" + f)].sort((a, b) => rarOf(a) - rarOf(b));
+fetch("pics/list.json").then(r => r.json()).then(l => { WEB = l; swapDrawn(); render(); }).catch(() => {});
+// The hand-drawn SVG characters were retired (Jacob found them ugly). Any already won get swapped for real art.
+function swapDrawn() {
+  for (const id of Object.keys(S.prizes)) if (id[0] === "g") {
+    const free = genIds().filter(g => !S.prizes[g]), same = free.filter(g => rarOf(g) === prizeRarity(+id.slice(1)));
+    const n = (same.length ? same : free)[0]; if (n) S.prizes[n] = S.prizes[id]; delete S.prizes[id];
+  }
+  save();
+}
+const genIds = () => WEB.map(f => "w" + f).sort((a, b) => rarOf(a) - rarOf(b));
 const rarOf = id => { if (id[0] === "g") return prizeRarity(+id.slice(1)); if (id[0] !== "w") return -1;
   if (id.endsWith(".gif")) return 3; const n = parseInt(id.slice(2)) % 10; return n < 5 ? 0 : n < 8 ? 1 : 2; };
 function drawPrize(min) {
