@@ -148,7 +148,7 @@ const doneToday = () => Object.values(S.done).includes(today());
 const isBonus = (d = today()) => { let h = 7; for (const c of d) h = (h * 31 + c.charCodeAt(0)) % 100003; return h % 4 === 0; };
 function gain(n) {                  // every XP gain goes through here: doubles on bonus days, catches level-ups
   const before = level(); n *= isBonus() ? 2 : 1; S.xp += n;
-  if (level() > before) { toast(`⬆️ Level up: ${LEVELS[level()][1]}!`); drawPrize(2); }
+  if (level() > before) { toast(`⬆️ Level up: ${LEVELS[level()][1]}!`); drawPrize(2, "⬆️ Level-up bonus"); }
   return n;
 }
 
@@ -367,7 +367,7 @@ function doneHero(i) {
   const won = Object.keys(S.prizes).filter(id => S.prizes[id] === today() && !reveals.includes(id));
   return `<div class="big">✅</div><h1>DONE FOR TODAY</h1>
     <p><b>Nothing left to do.</b> Go enjoy your day 😎</p>
-    ${won.length ? `<p class="dim" style="margin-bottom:0">Today's prize${won.length > 1 ? "s" : ""}:</p><div class="todaypz">${won.map(id => `<div class="pzc pz ${rarOf(id) < 0 ? "ru" : "r" + rarOf(id)}" onclick="showPrize('${id}')">${prizeArt(id)}</div>`).join("")}</div>` : ""}
+    ${won.length ? `<p class="dim" style="margin-bottom:0">Today's prize${won.length > 1 ? "s" : ""}:</p><div class="todaypz">${won.map(id => `<div><div class="pzc pz ${rarOf(id) < 0 ? "ru" : "r" + rarOf(id)}" onclick="showPrize('${id}')">${prizeArt(id)}</div><div class="dim" style="font-size:11px;margin-top:4px;max-width:84px">${(S.why && S.why[id]) || ""}</div></div>`).join("")}</div>` : ""}
     <p class="dim">🔒 ${i + 2 <= DAYS.length ? `Day ${i + 2}` : "Practice"} unlocks in <b>${untilTomorrow()}</b>. 🔥 ${streak()}-day streak — come back tomorrow to keep it.</p>`;
 }
 let celebrating = false;
@@ -376,6 +376,7 @@ function celebrate(dayNo, xp) {
   openOv(`<div class="cele"><div class="trophy">🏆</div><h1>DAY ${dayNo} COMPLETE!</h1>
     <p style="font-size:18px;margin:0">You're done for today 🎉</p>
     <div class="stats"><div><b>+${xp}</b>XP</div><div><b>🔥 ${streak()}</b>streak</div><div><b>🎁 ${n}</b>prize${n === 1 ? "" : "s"}</div></div>
+    ${n > 1 ? `<p class="dim" style="margin-top:-6px">${reveals.map(id => (S.why && S.why[id]) || "🎁 Prize").join(" · ")}</p>` : ""}
     <button class="btn" onclick="closeOv()">${n ? `🎁 Open my prize${n > 1 ? "s" : ""}` : "Nice!"}</button></div>`);
   confetti(); setTimeout(confetti, 600); setTimeout(confetti, 1300);
   if (navigator.vibrate) navigator.vibrate([80, 60, 80, 60, 200]);
@@ -383,10 +384,10 @@ function celebrate(dayNo, xp) {
 function finishDay() {
   const i = S.prog.day, quick = S.prog.quick; S.done[i] = today(); S.prog = null; quiz = null; penaltyMsg = "";
   const xp = gain(quick ? 25 : 50);
-  drawPrize(0);
-  if (isBonus()) drawPrize(1);
+  drawPrize(0, "✅ Day complete");
+  if (isBonus()) drawPrize(1, "🎰 Bonus day extra");
   const s = streak();
-  if (s && s % 7 === 0) { S.freezes = Math.min(2, S.freezes + 1); drawPrize(2); setTimeout(() => toast(`🧊 ${s}-day streak! Streak freeze earned`), 2400); }
+  if (s && s % 7 === 0) { S.freezes = Math.min(2, S.freezes + 1); drawPrize(2, "🧊 7-day streak bonus"); setTimeout(() => toast(`🧊 ${s}-day streak! Streak freeze earned`), 2400); }
   save(); render(); scrollTo(0, 0); celebrate(i + 1, xp);
 }
 
@@ -434,7 +435,7 @@ function swapDrawn() {
 const genIds = () => WEB.map(f => "w" + f).sort((a, b) => rarOf(a) - rarOf(b));
 const rarOf = id => { if (id[0] === "g") return prizeRarity(+id.slice(1)); if (id[0] !== "w") return -1;
   if (id.endsWith(".gif")) return 3; const n = parseInt(id.slice(2)) % 10; return n < 5 ? 0 : n < 8 ? 1 : 2; };
-function drawPrize(min) {
+function drawPrize(min, why) {
   const ownFree = Object.keys(PICS).filter(k => !S.prizes[k]);
   let id = null;
   if (ownFree.length && min === 0 && Math.random() < .5) id = ownFree[Math.random() * ownFree.length | 0];
@@ -446,7 +447,7 @@ function drawPrize(min) {
     if (!id && ownFree.length) id = ownFree[0];
   }
   if (!id) { S.xp += 20; toast("🎁 Collection complete! +20 XP instead"); return; }
-  S.prizes[id] = today(); reveals.push(id); save();
+  S.prizes[id] = today(); if (why) (S.why ||= {})[id] = why; reveals.push(id); save();
   setTimeout(showReveal, 900);
 }
 const prizeArt = id => id[0] === "g" ? prizeSVG(+id.slice(1)) : id[0] === "w" ? `<img src="pics/${id.slice(1)}" loading="lazy" alt="">` : `<img src="${PICS[id]}" alt="">`;
@@ -454,7 +455,7 @@ function prizeOverlay(id, isNew) {
   const r = rarOf(id), [rn, rc] = r < 0 ? ["Your pic", "#f472b6"] : RARITY[r];
   const name = r < 0 ? "From your collection" : id[0] === "w" ? (id.endsWith(".gif") ? "✨ Animated" : "Collectible") : prizeName(+id.slice(1));
   return `<div><div class="pzc pz ${r < 0 ? "ru" : "r" + r}">${prizeArt(id)}</div>
-    <div class="cap">${isNew ? `<div class="tag" style="color:var(--gold)">✨ New prize!</div>` : ""}
+    <div class="cap">${isNew ? `<div class="tag" style="color:var(--gold)">✨ New prize!${S.why && S.why[id] ? ` · ${S.why[id]}` : ""}</div>` : ""}
       <h2 style="margin:4px 0;color:${rc}">${rn}</h2><p>${name}</p>
       <button class="btn" onclick="closeOv()">${isNew ? "Add to collection" : "Close"}</button>
       ${r < 0 && !isNew ? `<button class="btn ghost" onclick="delPic('${id}')">Remove this pic</button>` : ""}</div></div>`;
