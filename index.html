@@ -144,8 +144,9 @@ S = Object.assign({ freezes:0, frozen:{}, prizes:{}, xpAt:{}, qlog:{}, remind:"1
 const save = () => { localStorage.setItem(KEY, JSON.stringify(S)); syncState(); };
 const doneToday = () => Object.values(S.done).includes(today());
 
-// ---------- bonus days (about 1 in 4, same for everyone on a given date) ----------
-const isBonus = (d = today()) => { let h = 7; for (const c of d) h = (h * 31 + c.charCodeAt(0)) % 100003; return h % 4 === 0; };
+// ---------- bonus days: earned, not random. Every 3rd day of your streak (3, 6, 9…) ----------
+const streakIfDone = () => streak() + (doneToday() ? 0 : 1);   // the streak today counts toward
+const isBonus = () => streakIfDone() % 3 === 0;
 function gain(n) {                  // every XP gain goes through here: doubles on bonus days, catches level-ups
   const before = level(); n *= isBonus() ? 2 : 1; S.xp += n;
   if (level() > before) { toast(`⬆️ Level up: ${LEVELS[level()][1]}!`); drawPrize(2, "⬆️ Level-up bonus"); }
@@ -233,7 +234,7 @@ function streakCard() {
     <h2>${s}-day streak</h2><p class="dim">${7 - s % 7} more day${7 - s % 7 > 1 ? "s" : ""} to day ${nextFreeze()}: 🧊 a streak freeze + an Epic prize.
     ${S.freezes ? `<br>You hold ${S.freezes} freeze${S.freezes > 1 ? "s" : ""} (max 2). Miss a day and one saves your streak.` : ""}</p></div>`;
 }
-function bonusCard() { return isBonus() && !doneToday() ? `<div class="card bonus center"><b>🎰 BONUS DAY</b><br><span class="dim">Double XP and an extra prize today.</span></div>` : ""; }
+function bonusCard() { return isBonus() && !doneToday() ? `<div class="card bonus center"><b>🎰 BONUS DAY</b><br><span class="dim">Day ${streakIfDone()} of your streak: double XP and an extra prize today.</span></div>` : ""; }
 
 // ---------- weekly recap ----------
 function recap() {
@@ -368,7 +369,8 @@ function doneHero(i) {
   return `<div class="big">✅</div><h1>DONE FOR TODAY</h1>
     <p><b>Nothing left to do.</b> Go enjoy your day 😎</p>
     ${won.length ? `<p class="dim" style="margin-bottom:0">Today's prize${won.length > 1 ? "s" : ""}:</p><div class="todaypz">${won.map(id => `<div><div class="pzc pz ${rarOf(id) < 0 ? "ru" : "r" + rarOf(id)}" onclick="showPrize('${id}')">${prizeArt(id)}</div><div class="dim" style="font-size:11px;margin-top:4px;max-width:84px">${(S.why && S.why[id]) || ""}</div></div>`).join("")}</div>` : ""}
-    <p class="dim">🔒 ${i + 2 <= DAYS.length ? `Day ${i + 2}` : "Practice"} unlocks in <b>${untilTomorrow()}</b>. 🔥 ${streak()}-day streak — come back tomorrow to keep it.</p>`;
+    <p class="dim">🔒 ${i + 2 <= DAYS.length ? `Day ${i + 2}` : "Practice"} unlocks in <b>${untilTomorrow()}</b>. 🔥 ${streak()}-day streak — come back tomorrow to keep it.</p>
+    <p class="dim">🎰 Next bonus day: ${(() => { const r = 3 - streak() % 3; return r === 1 ? "<b>tomorrow</b>" : `in <b>${r} days</b>`; })()} (every 3rd streak day: double XP + extra prize)</p>`;
 }
 let celebrating = false;
 function celebrate(dayNo, xp) {
@@ -474,7 +476,7 @@ function prizesView() {
   const ownGot = own.filter(k => S.prizes[k]), ownHidden = own.length - ownGot.length;
   return header() + `<div class="card"><h3>🎁 Collection ${got}/${total}</h3>
     <div class="bar"><i style="width:${got / total * 100}%"></i></div>
-    <p class="dim" style="font-size:13px">1 prize per day trained · 🎰 bonus days +1 · every 7-day streak = Epic+ · every level-up = Epic+</p>
+    <p class="dim" style="font-size:13px">1 prize per day trained · 🎰 bonus days (every 3rd streak day) +1 · every 7-day streak = Epic+ · every level-up = Epic+</p>
     <div class="pzgrid">${gens.map(id => S.prizes[id] ? `<div class="pzc pz r${rarOf(id)}" onclick="showPrize('${id}')">${prizeArt(id)}</div>`
       : `<div class="pzc lock r${rarOf(id)}">?</div>`).join("")}</div>
     <p class="dim" style="margin-top:10px;font-size:13px">${RARITY.map(([n, c], r) => `<span style="color:${c}">■</span> ${n} ${gens.filter(g => rarOf(g) === r && S.prizes[g]).length}/${gens.filter(g => rarOf(g) === r).length}`).join(" · ")}</p></div>
